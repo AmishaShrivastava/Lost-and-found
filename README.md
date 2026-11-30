@@ -1,9 +1,5 @@
 # 🔎 Lost & Found Management System
 
-<p align="center">
-  **Turning Lost Items into Found Connections.**
-</p>
-
 A centralized web-based platform designed to make reporting, tracking, and recovering lost belongings easier, faster, and more organized.
 
 ---
