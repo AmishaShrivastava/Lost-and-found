@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CampusFind | Lost &amp; Found</title>
+  
+  <link rel="stylesheet" href="css/style.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header>
+    <nav class="navbar" aria-label="Main Navigation">
+    <div class="nav-container">
+      <a class="brand-wrapper" onclick="CampusApp.switchView('browse-view')">
+        <div class="brand-icon">CF</div>
+        <div>
+          <div class="brand-title">CampusFind</div>
+          <div class="brand-subtitle">Community Lost &amp; Found</div>
+        </div>
+      </a>
+      <ul class="nav-links">
+        <li><a class="nav-link active" data-view-target="browse-view"><span>🏠</span> Browse Items</a></li>
+        <li><a class="nav-link" data-view-target="admin-view"><span>🛡️</span> Admin Portal</a></li>
+        <li><a class="nav-link" data-view-target="student-view"><span>👤</span> My Activity</a></li>
+      </ul>
+      <div class="nav-actions">
+        <button class="notif-btn" title="View Notifications" onclick="CampusApp.switchView('student-view')">
+          <span>🔔</span>
+          <span class="notif-badge" id="nav-notif-count" style="display:none;">0</span>
+        </button>
+        <div class="role-badge-btn" title="Choose a demo profile">
+          <span class="role-indicator" id="header-role-indicator"></span>
+          <span id="header-role-text">Amisha (STUDENT)</span>
+          <select id="header-role-switcher" onchange="CampusApp.switchUserRole(this.value)" style="border:none; background:transparent; font-size:0.78rem; font-weight:600; outline:none; cursor:pointer;">
+            <option value="student-Amisha">Member profile 1</option>
+            <option value="admin">Staff profile</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="CampusApp.openReportModal('lost')">
+          <span>➕</span> Report Item
+        </button>
+      </div>
+    </div>
+  </nav>
+  </header>
+  <section class="hero-section">
+    <div class="hero-container">
+      <div>
+        <div class="hero-tag">
+          <span>🎓</span> A better way to reunite belongings
+        </div>
+        <h1 class="hero-title">
+          Lost &amp; Found, made simple <span>From report to reunion</span>
+        </h1>
+        <p class="hero-desc">
+          A clear, trusted place to report missing belongings, turn in found items, and verify ownership. Search live reports, share useful details, and follow every claim through resolution.
+        </p>
+        <div class="hero-actions">
+          <button class="btn btn-primary btn-lg" onclick="CampusApp.openReportModal('lost')">
+            <span>🔍</span> Report Lost Item
+          </button>
+          <button class="btn btn-secondary btn-lg" onclick="CampusApp.openReportModal('found')">
+            <span>📦</span> Register Found Item
+          </button>
+        </div>
+      </div>
+      <div class="hero-stats-card">
+        <div class="stat-item">
+          <div class="stat-number" id="hero-stat-total">0</div>
+          <div class="stat-label">Community Reports</div>
+        </div>
+        <div class="stat-item accent-green">
+          <div class="stat-number" id="hero-stat-recovered">0</div>
+          <div class="stat-label">Belongings Recovered</div>
+        </div>
+        <div class="stat-item accent-orange">
+          <div class="stat-number" id="hero-stat-rate">0%</div>
+          <div class="stat-label">Recovery Rate</div>
+        </div>
+        <div class="stat-item accent-purple">
+          <div class="stat-number" id="hero-stat-pending">0</div>
+          <div class="stat-label">Claims in Review</div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <main class="main-wrapper">
+    <div id="browse-view" class="view-section active">
+      
+      <!-- Filter and Search Dashboard -->
+      <div class="filter-dashboard">
+        <div class="filter-row-top">
+          <!-- Type Toggle (All, Lost, Found) -->
+          <div class="type-toggle-group">
+            <button class="type-toggle-btn active" data-type="all">All Belongings</button>
+            <button class="type-toggle-btn" data-type="lost">🔴 Lost Items</button>
+            <button class="type-toggle-btn" data-type="found">🟢 Found Items</button>
+          </div>
+
+          <!-- Keyword Search Bar -->
+          <div class="search-input-wrapper">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="main-search-input" placeholder="Search by item name, brand, color, or location..." autocomplete="off">
+          </div>
+        </div>
+
+        <div class="filter-row-bottom">
+          <!-- Category Select -->
+          <select id="filter-category" class="filter-select">
+            <option value="all">All Categories</option>
+          </select>
+
+          <!-- Campus Location Select -->
+          <select id="filter-location" class="filter-select">
+            <option value="all">All Campus Locations</option>
+          </select>
+
+          <!-- Status Select -->
+          <select id="filter-status" class="filter-select">
+            <option value="all">All Statuses</option>
+            <option value="open">Available / Unclaimed</option>
+            <option value="claim_pending">Claim Under Review</option>
+            <option value="resolved">Resolved & Returned</option>
+          </select>
+
+          <!-- Sort Select -->
+          <select id="filter-sort" class="filter-select">
+            <option value="newest">Sort: Most Recent</option>
+            <option value="oldest">Sort: Oldest First</option>
+            <option value="date_incident">Sort: Incident Date</option>
+          </select>
+
+          <!-- Reset Filter Button -->
+          <button class="reset-filter-btn" onclick="CampusApp.resetFilters()">Reset Filters</button>
+        </div>
+      </div>
+
+      <!-- Items Grid -->
+      <p id="results-summary" class="results-summary" aria-live="polite">Loading reports…</p>
+      <div id="items-grid" class="items-grid">
+        <!-- Rendered dynamically by CampusUI.renderItemsGrid -->
+      </div>
+    </div>
+
+
+    <!-- ====================================================================
+         VIEW 3: ADMIN & SECURITY PROCTOR PORTAL
+         ==================================================================== -->
+    <div id="admin-view" class="view-section">
+      <div style="margin-bottom: 24px;">
+        <span class="section-label">STAFF WORKSPACE</span>
+        <h2 style="font-size: 1.8rem; font-weight: 800; color: var(--dark-navy); margin-top: 6px;">
+          Staff Review Portal
+        </h2>
+        <p style="color: var(--navy-700); font-size: 0.95rem;">
+          Staff workspace for reviewing ownership claims, checking verification details, and monitoring report activity.
+        </p>
+      </div>
+
+      <!-- Admin Access Notice -->
+      <div id="admin-access-notice" style="display:none; background:#fffbeb; border:1px solid #fde68a; padding:12px 18px; border-radius:var(--radius-md); margin-bottom:20px; font-size:0.85rem; color:#92400e;">
+        <strong>Notice:</strong> You are currently logged in as a student. To test admin actions (approving or rejecting claims), use the role switcher in the navigation bar to switch to <strong>Dr. Ramesh Sharma (Admin/Proctor)</strong>.
+      </div>
+
+      <!-- Admin High-Level Metrics -->
+      <div class="admin-metrics-grid">
+        <div class="admin-metric-card">
+          <div class="metric-icon-bubble" style="background:#eff6ff; color:#2563eb;">📦</div>
+          <div>
+            <div style="font-size:1.6rem; font-weight:800; color:var(--dark-navy);" id="admin-stat-total">0</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Items Logged</div>
+          </div>
+        </div>
+        <div class="admin-metric-card">
+          <div class="metric-icon-bubble" style="background:#fef2f2; color:#ef4444;">🔴</div>
+          <div>
+            <div style="font-size:1.6rem; font-weight:800; color:var(--dark-navy);" id="admin-stat-lost">0</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Active Lost Reports</div>
+          </div>
+        </div>
+        <div class="admin-metric-card">
+          <div class="metric-icon-bubble" style="background:#ecfdf5; color:#10b981;">🟢</div>
+          <div>
+            <div style="font-size:1.6rem; font-weight:800; color:var(--dark-navy);" id="admin-stat-found">0</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Items Recovered</div>
+          </div>
+        </div>
+        <div class="admin-metric-card">
+          <div class="metric-icon-bubble" style="background:#fff7ed; color:#f97316;">⚖️</div>
+          <div>
+            <div style="font-size:1.6rem; font-weight:800; color:var(--dark-navy);" id="admin-stat-claims">0</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Pending Verification</div>
+          </div>
+        </div>
+        <div class="admin-metric-card">
+          <div class="metric-icon-bubble" style="background:#f5f3ff; color:#8b5cf6;">📈</div>
+          <div>
+            <div style="font-size:1.6rem; font-weight:800; color:var(--dark-navy);" id="admin-stat-recovery">0%</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Recovery Efficiency</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ownership Claims Moderation Queue -->
+      <div class="claims-table-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <h3 style="font-size:1.15rem; font-weight:800; color:var(--dark-navy);">
+              Ownership Claim Verification Queue
+            </h3>
+            <p style="font-size:0.78rem; color:var(--text-muted);">
+              Inspect secret marks, serial numbers, and student credentials to approve genuine claims.
+            </p>
+          </div>
+        </div>
+
+        <div style="overflow-x: auto;">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Claim ID</th>
+                <th>Target Item</th>
+                <th>Claimant Profile</th>
+                <th>Proof & Secret Identifiers</th>
+                <th>Status</th>
+                <th>Submitted</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="admin-claims-tbody">
+              <!-- Rendered dynamically by CampusUI.renderAdminPortal -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Analytics and Distribution Section -->
+      <div class="admin-insights-grid">
+        <div class="surface-panel">
+          <div class="panel-header">
+            <div class="panel-title">📍 Frequent Loss Locations (Campus Heatmap)</div>
+          </div>
+          <div id="admin-location-distribution">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <div class="surface-panel">
+          <div class="panel-header">
+            <div class="panel-title">✅ A reliable handover process</div>
+          </div>
+          <div style="font-size:0.85rem; color:var(--navy-700); line-height:1.7;">
+            <p>1. Review the claimant’s description and private identifying details.</p>
+            <p>2. Contact the reporter when more context is needed.</p>
+            <p>3. Approve a verified claim to close the report and record the return.</p>
+            <div style="margin-top:16px;">
+              <button class="btn btn-secondary btn-sm" onclick="CampusApp.resetDatabaseToSeed()">Restore sample reports</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         VIEW 3: MY ACTIVITY
+         ==================================================================== -->
+    <div id="student-view" class="view-section">
+      <div style="margin-bottom: 24px;">
+        <span class="section-label">YOUR ACCOUNT</span>
+        <h2 style="font-size: 1.8rem; font-weight: 800; color: var(--dark-navy); margin-top: 6px;">
+          My Activity & Notifications
+        </h2>
+      </div>
+
+      <div class="activity-layout">
+        <!-- Left: Profile Card -->
+        <div class="surface-panel">
+          <div style="text-align:center; padding:10px 0 16px; border-bottom:1px solid var(--border-color);">
+            <div style="width:72px; height:72px; background:linear-gradient(135deg, #1e3a8a, #2563eb); color:#fff; border-radius:50%; font-size:1.8rem; font-weight:800; display:flex; align-items:center; justify-content:center; margin:0 auto 12px; box-shadow:var(--shadow-md);">
+              🎓
+            </div>
+            <h3 id="profile-name" style="font-size:1.15rem; font-weight:800; color:var(--dark-navy);">Amisha Shrivastava</h3>
+            <span id="profile-role-badge" class="badge-pill" style="background:#dbeafe; color:#1e40af; font-size:0.72rem;">STUDENT</span>
+          </div>
+
+          <div style="padding-top:16px; font-size:0.85rem; display:flex; flex-direction:column; gap:10px;">
+            <div>
+              <div style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Email address</div>
+              <div id="profile-email" style="font-weight:600; color:var(--navy-800);">amishashrivastava950@gmail.com</div>
+            </div>
+            <div>
+              <div style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Member ID</div>
+              <div id="profile-roll" style="font-weight:600; color:var(--navy-800);">12407867</div>
+            </div>
+            <div>
+              <div style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Community</div>
+              <div id="profile-dept" style="font-weight:600; color:var(--navy-800);">Computer Science & Engineering</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: My Reports, Claims & Notifications -->
+        <div style="display:flex; flex-direction:column; gap:20px;">
+          <!-- Notifications Feed -->
+          <div class="surface-panel">
+            <div class="panel-header">
+              <div class="panel-title">🔔 Claim Updates & Notifications</div>
+            </div>
+            <div id="profile-notifications-list">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- My Reported Belongings -->
+          <div class="surface-panel">
+            <div class="panel-header">
+              <div class="panel-title">📋 My Reported Belongings</div>
+            </div>
+            <div id="profile-my-items">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- My Submitted Claims -->
+          <div class="surface-panel">
+            <div class="panel-header">
+              <div class="panel-title">⚖️ My Submitted Ownership Claims</div>
+            </div>
+            <div id="profile-my-claims">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ======================================================================
+       MODAL: REPORT ITEM (LOST / FOUND)
+       ====================================================================== -->
+  <div id="report-item-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="report-modal-title" class="modal-title">Report an Item</h3>
+        <button class="modal-close-btn" onclick="CampusUI.closeModal('report-item-modal')">&times;</button>
+      </div>
+      <form id="report-item-form">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="report-type">Report Type *</label>
+              <select id="report-type" class="form-select" required>
+                <option value="lost">🔴 Lost Belonging (I misplaced something)</option>
+                <option value="found">🟢 Found Belonging (I found something)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="report-category">Item Category *</label>
+              <select id="report-category" class="form-select" required>
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="report-title">Item Title / Headline *</label>
+            <input type="text" id="report-title" class="form-input" placeholder="e.g. HP Pavilion 15-inch Laptop Silver" required>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="report-brand">Brand / Manufacturer</label>
+              <select id="report-brand" class="form-select">
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="report-color">Primary Color *</label>
+              <select id="report-color" class="form-select" required>
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="report-location">Campus Location *</label>
+              <select id="report-location" class="form-select" required>
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="report-spot">Specific Spot / Classroom / Desk</label>
+              <input type="text" id="report-spot" class="form-input" placeholder="e.g. Lab 304, 3rd Floor or Desk 12">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="report-date">Date of Incident *</label>
+              <input type="date" id="report-date" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="report-time">Approximate Time</label>
+              <input type="time" id="report-time" class="form-input">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="report-desc">Comprehensive Description *</label>
+            <textarea id="report-desc" class="form-textarea" rows="3" placeholder="Describe appearance, condition, accessories, stickers, or circumstances..." required></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="report-marks">Unique Identifying Marks (For Verification)</label>
+            <input type="text" id="report-marks" class="form-input" placeholder="e.g. Scratched initial, custom wallpaper, specific sticker, serial suffix">
+          </div>
+
+          <!-- Image Upload / Preview -->
+          <div class="form-group">
+            <label class="form-label" for="report-image-file">Item Photograph (Optional)</label>
+            <div class="image-dropzone" onclick="document.getElementById('report-image-file').click()">
+              <input type="file" id="report-image-file" accept="image/*" style="display:none;">
+              <div style="font-size:1.8rem; margin-bottom:4px;">📷</div>
+              <div style="font-size:0.85rem; font-weight:600; color:var(--primary);">Click to upload photograph</div>
+              <div style="font-size:0.75rem; color:var(--text-muted);">PNG, JPG, or WebP up to 5MB</div>
+            </div>
+            <div id="image-preview-container" class="image-preview-box">
+              <img id="report-image-preview" src="#" alt="Upload Preview">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="CampusUI.closeModal('report-item-modal')">Cancel</button>
+          <button type="submit" id="report-submit-btn" class="btn btn-primary">Publish Report & Index</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL: ITEM DETAILS
+       ====================================================================== -->
+  <div id="item-detail-modal" class="modal-overlay">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 class="modal-title">Belonging Details & Contact</h3>
+        <button class="modal-close-btn" onclick="CampusUI.closeModal('item-detail-modal')">&times;</button>
+      </div>
+      <div id="item-detail-modal-body" class="modal-body">
+        <!-- Rendered dynamically by CampusUI.renderItemModalContent -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="CampusUI.closeModal('item-detail-modal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <div id="claim-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">Submit Ownership Verification Claim</h3>
+        <button class="modal-close-btn" onclick="CampusUI.closeModal('claim-modal')">&times;</button>
+      </div>
+      <form id="claim-submission-form">
+        <div class="modal-body">
+          <div style="background:#eff6ff; padding:12px 14px; border-radius:var(--radius-md); margin-bottom:16px; border-left:4px solid var(--primary);">
+            <strong id="claim-target-title" style="color:var(--dark-navy); font-size:0.9rem;">Claiming Item</strong>
+            <p style="font-size:0.78rem; color:var(--navy-700); margin-top:2px;">
+              To prevent theft, claims must be verified by secret details (e.g., serial number, internal wallpaper, pouch contents) checked by campus security.
+            </p>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="claim-name">Your Full Name *</label>
+              <input type="text" id="claim-name" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="claim-roll">Roll Number / Student UID *</label>
+              <input type="text" id="claim-roll" class="form-input" required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="claim-email">Email Address *</label>
+              <input type="email" id="claim-email" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="claim-phone">Contact Phone *</label>
+              <input type="tel" id="claim-phone" class="form-input" placeholder="+91 9812345678" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="claim-proof">Ownership Description & Circumstances *</label>
+            <textarea id="claim-proof" class="form-textarea" rows="2" placeholder="Where and when did you lose it? Describe purchase details or timeline..." required></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="claim-secrets">Secret Identifiers / Non-Public Proof *</label>
+            <textarea id="claim-secrets" class="form-textarea" rows="2" placeholder="Provide hidden proof: passcode pattern, lock screen image, scratch on back, MAC address..." required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="CampusUI.closeModal('claim-modal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Submit for Proctor Verification</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+  <footer class="footer">
+    <div class="footer-container">
+      <div class="footer-col">
+        <h4>CampusFind</h4>
+        <p style="font-size:0.85rem; line-height:1.6; margin-top:6px; color:#cbd5e1;">
+          A shared place to report missing belongings, record found items, and return them through a clear ownership verification process.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h4>System Modules</h4>
+        <ul>
+          <li><a onclick="CampusApp.switchView('browse-view')">Browse Belongings</a></li>
+          <li><a onclick="CampusApp.switchView('admin-view')">Admin & Security Portal</a></li>
+          <li><a onclick="CampusApp.switchView('student-view')">My Activity</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Quick actions</h4>
+        <ul>
+          <li><a onclick="CampusApp.openReportModal('lost')">Report a lost item</a></li>
+          <li><a onclick="CampusApp.openReportModal('found')">Register a found item</a></li>
+          <li><a onclick="CampusApp.switchView('student-view')">View my activity</a></li>
+          <li><a onclick="CampusApp.switchView('admin-view')">Staff review queue</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <div>&copy; 2026 CampusFind. Built to help communities return what matters.</div>
+      <div>Report clearly. Verify carefully. Reunite responsibly.</div>
+    </div>
+  </footer>
+  <script src="js/config.js"></script>
+  <script src="js/supabaseClient.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
